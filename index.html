@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>我的待办 🌸</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e8638c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="我的待办">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="可爱的待办事项应用，支持截止日期提醒">
+
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #fff5f8;
+    --paper: #fffbfd;
+    --ink: #3d2235;
+    --ink-light: #9c7088;
+    --ink-faint: #d4aabe;
+    --accent: #e8638c;
+    --accent2: #f7a8c0;
+    --line: #f5d8e6;
+    --shadow: rgba(232,99,140,0.10);
+    --error: #e05555;
+    --overdue: #e05555;
+    --today: #e8963e;
+    --soon: #9c7088;
+    --ok: #5cb85c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--cream);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    font-family: 'ZCOOL XiaoWei', serif;
+    color: var(--ink);
+    background-image:
+      radial-gradient(ellipse at 10% 20%, rgba(232,99,140,0.07) 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 80%, rgba(247,168,192,0.10) 0%, transparent 50%);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Auth ── */
+  .auth-wrap {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+
+  .auth-card {
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 28px;
+    padding: 40px 36px;
+    width: min(400px, 100%);
+    box-shadow: 0 8px 40px rgba(232,99,140,0.12);
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
+  .auth-logo { text-align: center; margin-bottom: 28px; }
+  .auth-logo .big { font-family: 'Ma Shan Zheng', serif; font-size: 40px; color: var(--ink); }
+  .auth-logo .big span { color: var(--accent); }
+  .auth-logo .tagline { font-size: 13px; color: var(--ink-faint); margin-top: 4px; }
+
+  .auth-tabs {
+    display: flex; background: var(--cream);
+    border-radius: 50px; padding: 4px; margin-bottom: 28px;
+  }
+
+  .auth-tab {
+    flex: 1; text-align: center; padding: 9px;
+    border-radius: 50px; font-family: 'ZCOOL XiaoWei', serif;
+    font-size: 14px; cursor: pointer; color: var(--ink-faint);
+    transition: all 0.2s; border: none; background: none;
+  }
+
+  .auth-tab.active {
+    background: var(--paper); color: var(--accent);
+    box-shadow: 0 2px 10px rgba(232,99,140,0.15);
+  }
+
+  .auth-field { margin-bottom: 16px; }
+  .auth-field label { display: block; font-size: 12px; color: var(--ink-light); margin-bottom: 6px; letter-spacing: 0.04em; }
+
+  .auth-field input {
+    width: 100%; background: var(--cream);
+    border: 2px solid var(--line); border-radius: 50px;
+    padding: 12px 18px; font-family: 'ZCOOL XiaoWei', serif;
+    font-size: 15px; color: var(--ink); outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .auth-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,99,140,0.1); }
+
+  .auth-error { font-size: 12px; color: var(--error); margin-bottom: 12px; min-height: 18px; text-align: center; }
+
+  .auth-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), #f07daa);
+    color: white; border: none; border-radius: 50px; padding: 14px;
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 16px; cursor: pointer;
+    transition: all 0.2s; box-shadow: 0 4px 16px rgba(232,99,140,0.3);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .auth-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(232,99,140,0.4); }
+  .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+  .auth-note { text-align: center; font-size: 11px; color: var(--ink-faint); margin-top: 18px; line-height: 1.7; }
+
+  /* ── Main App ── */
+  .container { max-width: 580px; margin: 0 auto; padding: 20px 16px 100px; }
+  @media(min-width:600px) { .container { padding: 48px 24px 100px; } }
+
+  .header {
+    margin-bottom: 28px;
+    animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+
+  .date-label { font-family: 'Varela Round', sans-serif; font-size: 12px; color: var(--accent); letter-spacing: 0.08em; margin-bottom: 6px; }
+
+  h1 { font-family: 'Ma Shan Zheng', serif; font-size: clamp(36px, 8vw, 50px); font-weight: 400; color: var(--ink); line-height: 1; letter-spacing: 0.04em; }
+  h1 .accent { color: var(--accent); }
+  .subtitle { font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; color: var(--ink-faint); margin-top: 8px; }
+
+  .user-badge { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .user-avatar { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent), #f07daa); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-family: 'Ma Shan Zheng', serif; font-size: 18px; box-shadow: 0 3px 10px rgba(232,99,140,0.3); }
+  .user-name { font-size: 11px; color: var(--ink-light); letter-spacing: 0.04em; }
+  .logout-btn { font-size: 11px; color: var(--ink-faint); background: none; border: 1px solid var(--line); border-radius: 20px; padding: 3px 10px; cursor: pointer; transition: all 0.2s; font-family: 'ZCOOL XiaoWei', serif; }
+  .logout-btn:hover { color: var(--accent); border-color: var(--accent2); }
+
+  /* Progress */
+  .progress-wrap { margin: 0 0 24px; animation: popIn 0.6s 0.08s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .progress-info { display: flex; justify-content: space-between; font-family: 'Varela Round', sans-serif; font-size: 11px; color: var(--ink-faint); letter-spacing: 0.06em; margin-bottom: 8px; }
+  .progress-bar { height: 7px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width 0.6s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+
+  /* Input area */
+  .input-area {
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 20px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 16px var(--shadow);
+    animation: popIn 0.6s 0.12s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
+  .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+
+  .input-row input[type="text"] {
+    flex: 1; background: var(--cream);
+    border: 2px solid var(--line); border-radius: 50px;
+    padding: 11px 18px; font-family: 'ZCOOL XiaoWei', serif;
+    font-size: 15px; color: var(--ink); outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-row input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,99,140,0.1); }
+  .input-row input::placeholder { color: var(--ink-faint); }
+
+  .add-btn {
+    background: linear-gradient(135deg, var(--accent), #f07daa);
+    color: white; border: none; border-radius: 50%;
+    width: 44px; height: 44px; font-size: 22px; cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s; flex-shrink: 0;
+    box-shadow: 0 3px 14px rgba(232,99,140,0.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .add-btn:hover { transform: scale(1.12) rotate(8deg); }
+  .add-btn:active { transform: scale(0.96); }
+
+  /* Date row */
+  .date-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+
+  .date-row label { font-size: 12px; color: var(--ink-light); white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+
+  .date-row input[type="date"] {
+    background: var(--cream); border: 2px solid var(--line);
+    border-radius: 50px; padding: 7px 14px;
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 13px;
+    color: var(--ink); outline: none; cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .date-row input[type="date"]:focus { border-color: var(--accent); }
+
+  .quick-dates { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .quick-btn {
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 11px;
+    padding: 5px 12px; border: 1.5px solid var(--line);
+    border-radius: 50px; background: transparent;
+    color: var(--ink-light); cursor: pointer; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .quick-btn:hover { border-color: var(--accent2); color: var(--accent); background: rgba(232,99,140,0.06); }
+
+  /* Filters */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; animation: popIn 0.6s 0.16s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .filter-btn { font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; padding: 7px 16px; border: 2px solid var(--line); background: transparent; color: var(--ink-light); border-radius: 50px; cursor: pointer; transition: all 0.2s; }
+  .filter-btn.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 3px 10px rgba(232,99,140,0.3); }
+  .filter-btn:hover:not(.active) { border-color: var(--accent2); color: var(--accent); }
+
+  /* Sort */
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .sort-wrap { display: flex; align-items: center; gap: 8px; }
+  .sort-label { font-size: 11px; color: var(--ink-faint); }
+  .sort-select {
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 12px;
+    border: 1.5px solid var(--line); border-radius: 50px;
+    padding: 5px 12px; background: var(--paper); color: var(--ink-light);
+    cursor: pointer; outline: none;
+  }
+
+  /* Stats row */
+  .stats-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+
+  .stat-chip {
+    font-family: 'Varela Round', sans-serif; font-size: 11px;
+    padding: 5px 12px; border-radius: 50px; display: flex; align-items: center; gap: 5px;
+  }
+  .stat-chip.overdue { background: rgba(224,85,85,0.1); color: var(--overdue); border: 1px solid rgba(224,85,85,0.2); }
+  .stat-chip.today   { background: rgba(232,150,62,0.1); color: var(--today);  border: 1px solid rgba(232,150,62,0.2); }
+  .stat-chip.normal  { background: rgba(232,99,140,0.08); color: var(--ink-light); border: 1px solid var(--line); }
+
+  /* Todo list */
+  .todo-list { list-style: none; }
+
+  .todo-item {
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 18px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex; align-items: flex-start; gap: 12px;
+    box-shadow: 0 3px 12px var(--shadow);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    animation: itemIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
+  .todo-item:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(232,99,140,0.15); }
+  .todo-item.overdue { border-color: rgba(224,85,85,0.4); background: rgba(224,85,85,0.02); }
+  .todo-item.due-today { border-color: rgba(232,150,62,0.5); background: rgba(232,150,62,0.02); }
+  .todo-item.done { opacity: 0.5; }
+  .todo-item.done .todo-text { text-decoration: line-through; color: var(--ink-faint); }
+  .todo-item.removing { animation: itemOut 0.3s ease forwards; }
+
+  .check-wrap { flex-shrink: 0; width: 24px; height: 24px; cursor: pointer; position: relative; margin-top: 1px; }
+  .check-wrap input[type="checkbox"] { display: none; }
+  .check-box { width: 24px; height: 24px; border: 2px solid var(--accent2); border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+  .check-wrap:hover .check-box { border-color: var(--accent); background: rgba(232,99,140,0.08); }
+  .check-wrap input:checked ~ .check-box { background: linear-gradient(135deg, var(--accent), #f07daa); border-color: var(--accent); }
+  .check-mark { color: white; font-size: 12px; opacity: 0; transform: scale(0) rotate(-20deg); transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+  .check-wrap input:checked ~ .check-box .check-mark { opacity: 1; transform: scale(1) rotate(0deg); }
+
+  .todo-body { flex: 1; min-width: 0; }
+  .todo-text { font-family: 'ZCOOL XiaoWei', serif; font-size: 15px; line-height: 1.5; color: var(--ink); transition: color 0.3s; word-break: break-word; }
+
+  /* Due date badge */
+  .due-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: 'Varela Round', sans-serif; font-size: 11px;
+    padding: 3px 10px; border-radius: 50px; margin-top: 6px;
+    font-weight: 400;
+  }
+  .due-badge.overdue { background: rgba(224,85,85,0.12); color: var(--overdue); }
+  .due-badge.today   { background: rgba(232,150,62,0.12); color: var(--today); }
+  .due-badge.soon    { background: rgba(156,112,136,0.12); color: var(--soon); }
+  .due-badge.future  { background: rgba(232,99,140,0.08); color: var(--ink-light); }
+  .due-badge.done-date { background: rgba(92,184,92,0.1); color: var(--ok); }
+
+  .todo-actions { display: flex; gap: 4px; align-items: flex-start; flex-shrink: 0; opacity: 0; transition: opacity 0.2s; }
+  @media(max-width:600px) { .todo-actions { opacity: 1; } }
+  .todo-item:hover .todo-actions { opacity: 1; }
+
+  .action-btn { background: none; border: none; font-size: 16px; cursor: pointer; color: var(--ink-faint); padding: 2px 4px; transition: color 0.2s, transform 0.2s; border-radius: 6px; }
+  .action-btn:hover { color: var(--accent); transform: scale(1.2); }
+  .action-btn.edit-btn:hover { color: #9c7088; }
+
+  /* Inline date edit */
+  .inline-date {
+    display: none; margin-top: 8px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .inline-date input[type="date"] {
+    background: var(--cream); border: 2px solid var(--accent2);
+    border-radius: 50px; padding: 5px 12px;
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 12px;
+    color: var(--ink); outline: none;
+  }
+  .inline-date-btns { display: flex; gap: 6px; }
+  .inline-date-save { background: var(--accent); color: white; border: none; border-radius: 50px; padding: 5px 14px; font-size: 12px; cursor: pointer; font-family: 'ZCOOL XiaoWei', serif; }
+  .inline-date-clear { background: none; border: 1.5px solid var(--line); color: var(--ink-faint); border-radius: 50px; padding: 5px 12px; font-size: 12px; cursor: pointer; font-family: 'ZCOOL XiaoWei', serif; }
+  .inline-date-clear:hover { border-color: var(--error); color: var(--error); }
+
+  /* Empty */
+  .empty { text-align: center; padding: 48px 0; animation: fadeIn 0.4s ease; }
+  .empty-icon { font-size: 44px; margin-bottom: 12px; }
+  .empty p { font-family: 'ZCOOL XiaoWei', serif; font-size: 14px; color: var(--ink-faint); line-height: 2; }
+
+  /* Save indicator */
+  .save-indicator { position: fixed; top: 16px; right: 16px; background: var(--paper); border: 2px solid var(--line); border-radius: 50px; padding: 6px 14px; font-size: 12px; color: var(--ink-faint); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.3s; z-index: 500; font-family: 'ZCOOL XiaoWei', serif; box-shadow: 0 2px 10px var(--shadow); }
+  .save-indicator.show { opacity: 1; }
+  .save-indicator.saved { color: #5cb85c; border-color: #c8e6c9; }
+  .save-indicator.saving { color: var(--accent); border-color: var(--accent2); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 10px; height: 10px; border: 2px solid var(--accent2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+
+  /* Bottom actions */
+  .bottom-actions { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  .clear-done { background: none; border: 2px solid var(--line); color: var(--ink-faint); font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; padding: 8px 20px; border-radius: 50px; cursor: pointer; transition: all 0.2s; }
+  .clear-done:hover { border-color: var(--accent2); color: var(--accent); }
+  .export-btn { background: linear-gradient(135deg, var(--accent), #f07daa); color: white; border: none; font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; padding: 10px 22px; border-radius: 50px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 7px; box-shadow: 0 3px 14px rgba(232,99,140,0.3); }
+  .export-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(232,99,140,0.4); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(61,34,53,0.4); backdrop-filter: blur(6px); z-index: 2000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal { background: var(--paper); border-radius: 24px; padding: 32px; width: min(420px, 90vw); box-shadow: 0 20px 60px rgba(232,99,140,0.2); transform: translateY(16px) scale(0.97); transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1); text-align: center; border: 2px solid var(--line); }
+  .modal-overlay.show .modal { transform: translateY(0) scale(1); }
+  .modal h3 { font-family: 'Ma Shan Zheng', serif; font-size: 24px; font-weight: 400; color: var(--ink); margin-bottom: 4px; }
+  .modal p { font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; color: var(--ink-faint); margin-bottom: 18px; }
+  #exportCanvas { border-radius: 12px; max-width: 100%; border: 2px solid var(--line); display: block; margin: 0 auto 20px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: center; }
+  .modal-btn { font-family: 'ZCOOL XiaoWei', serif; font-size: 14px; padding: 10px 26px; border-radius: 50px; cursor: pointer; transition: all 0.2s; }
+  .modal-btn.primary { background: linear-gradient(135deg, var(--accent), #f07daa); color: white; border: none; box-shadow: 0 3px 12px rgba(232,99,140,0.3); }
+  .modal-btn.primary:hover { transform: translateY(-2px); }
+  .modal-btn.secondary { background: none; border: 2px solid var(--line); color: var(--ink-light); }
+  .modal-btn.secondary:hover { border-color: var(--accent2); color: var(--accent); }
+
+  /* Animations */
+  @keyframes popIn { from { opacity: 0; transform: translateY(-14px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes itemIn { from { opacity: 0; transform: translateY(12px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes itemOut { from { opacity: 1; max-height: 100px; margin-bottom: 10px; } to { opacity: 0; transform: scale(0.9); max-height: 0; margin-bottom: 0; padding: 0; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── Mobile Nav Bar ── */
+  .mobile-nav {
+    display: none;
+  }
+
+  @media(max-width: 640px) {
+    .mobile-nav {
+      display: flex;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(255,251,253,0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1.5px solid var(--line);
+      padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+      z-index: 1000;
+      box-shadow: 0 -4px 20px rgba(232,99,140,0.08);
+    }
+
+    .nav-btn {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; gap: 3px;
+      background: none; border: none; cursor: pointer;
+      padding: 4px 8px;
+      transition: transform 0.15s;
+    }
+
+    .nav-btn:active { transform: scale(0.92); }
+
+    .nav-icon { font-size: 22px; line-height: 1; }
+    .nav-label { font-family: 'ZCOOL XiaoWei', serif; font-size: 11px; color: var(--ink-faint); }
+    .nav-btn.active .nav-label { color: var(--accent); }
+    .nav-btn.active .nav-icon { filter: drop-shadow(0 0 4px rgba(232,99,140,0.4)); }
+
+    .add-nav-icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--accent), #f07daa);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 24px;
+      box-shadow: 0 3px 14px rgba(232,99,140,0.4);
+      margin-top: -14px;
+    }
+
+    /* push content up so nav doesn't overlap */
+    .container { padding-bottom: 90px !important; }
+
+    /* install banner */
+    .install-banner {
+      position: fixed; bottom: 70px; left: 16px; right: 16px;
+      background: var(--paper);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 6px 24px rgba(232,99,140,0.15);
+      z-index: 999;
+      animation: slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .install-banner-text { flex: 1; }
+    .install-banner-text strong { font-family: 'ZCOOL XiaoWei', serif; font-size: 14px; color: var(--ink); display: block; }
+    .install-banner-text span { font-size: 12px; color: var(--ink-faint); }
+    .install-banner-btn { background: linear-gradient(135deg,var(--accent),#f07daa); color: white; border: none; border-radius: 50px; padding: 8px 18px; font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .install-banner-close { background: none; border: none; color: var(--ink-faint); font-size: 20px; cursor: pointer; padding: 0 4px; }
+
+    /* make input area sticky on mobile */
+    .input-area {
+      position: sticky; top: 0; z-index: 100;
+      background: var(--cream);
+      border-radius: 0 0 20px 20px;
+      margin: 0 -16px 20px;
+      padding: 12px 16px 16px;
+      border-bottom: 1.5px solid var(--line);
+      box-shadow: 0 4px 16px rgba(232,99,140,0.08);
+      border-top: none;
+    }
+
+    /* Hide desktop bottom-actions on mobile */
+    .bottom-actions { display: none !important; }
+
+    /* Bigger touch targets */
+    .todo-item { padding: 16px 14px; }
+    .filter-btn { padding: 8px 14px; font-size: 12px; }
+    .check-box { width: 28px; height: 28px; }
+    .check-mark { font-size: 14px; }
+    .check-wrap { width: 28px; height: 28px; }
+  }
+
+  /* Tools sheet */
+  .tools-sheet {
+    display: none;
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--paper);
+    border-radius: 24px 24px 0 0;
+    border-top: 2px solid var(--line);
+    padding: 20px 20px max(24px, env(safe-area-inset-bottom));
+    z-index: 1100;
+    box-shadow: 0 -8px 40px rgba(232,99,140,0.12);
+    animation: sheetUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .tools-sheet.open { display: block; }
+  @keyframes sheetUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  .sheet-handle { width: 36px; height: 4px; background: var(--line); border-radius: 99px; margin: 0 auto 20px; }
+  .sheet-title { font-family: 'Ma Shan Zheng', serif; font-size: 20px; color: var(--ink); text-align: center; margin-bottom: 20px; }
+  .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sheet-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    background: var(--cream); border: 2px solid var(--line);
+    border-radius: 16px; padding: 16px 12px;
+    cursor: pointer; transition: all 0.2s;
+    font-family: 'ZCOOL XiaoWei', serif; font-size: 13px; color: var(--ink-light);
+  }
+  .sheet-btn:active { transform: scale(0.95); }
+  .sheet-btn .sheet-icon { font-size: 28px; }
+  .sheet-overlay { display: none; position: fixed; inset: 0; background: rgba(61,34,53,0.3); z-index: 1099; }
+  .sheet-overlay.open { display: block; }
+
+</style>
+</head>
+<body>
+
+<div class="save-indicator" id="saveIndicator">
+  <div class="spinner" id="saveSpinner" style="display:none"></div>
+  <span id="saveText">已同步 ✓</span>
+</div>
+
+<!-- ── LOGIN PAGE ── -->
+<div class="page active" id="authPage">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="big">我的<span>待办</span> 🌸</div>
+        <div class="tagline">记录今天，完成明天 ✨</div>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab('login')">登录</button>
+        <button class="auth-tab" onclick="switchTab('register')">注册</button>
+      </div>
+      <div id="loginForm">
+        <div class="auth-field"><label>用户名</label><input type="text" id="loginUser" placeholder="请输入用户名" maxlength="20"></div>
+        <div class="auth-field"><label>密码</label><input type="password" id="loginPass" placeholder="请输入密码" maxlength="30"></div>
+        <div class="auth-error" id="loginError"></div>
+        <button class="auth-btn" id="loginBtn" onclick="doLogin()">🌸 登录</button>
+      </div>
+      <div id="registerForm" style="display:none">
+        <div class="auth-field"><label>用户名（字母、数字、下划线）</label><input type="text" id="regUser" placeholder="设置用户名" maxlength="20"></div>
+        <div class="auth-field"><label>密码（至少 6 位）</label><input type="password" id="regPass" placeholder="设置密码" maxlength="30"></div>
+        <div class="auth-field"><label>确认密码</label><input type="password" id="regPass2" placeholder="再次输入密码" maxlength="30"></div>
+        <div class="auth-error" id="regError"></div>
+        <button class="auth-btn" id="regBtn" onclick="doRegister()">🌷 注册账号</button>
+      </div>
+      <div class="auth-note">🔒 数据保存在您的本地浏览器中<br>密码经过 SHA-256 哈希加密存储</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MAIN APP PAGE ── -->
+<div class="page" id="appPage">
+  <div class="container">
+
+    <div class="header">
+      <div class="header-left">
+        <div class="date-label" id="dateLabel">🗓</div>
+        <h1>我的<span class="accent">待办</span> 🌸</h1>
+        <div class="subtitle">记录今天，完成明天 ✨</div>
+      </div>
+      <div class="user-badge">
+        <div class="user-avatar" id="userAvatar">🌸</div>
+        <div class="user-name" id="userName"></div>
+        <button class="logout-btn" onclick="doLogout()">退出</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span>今日进度 🎀</span>
+        <span id="progressText">0 / 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <!-- Stats chips -->
+    <div class="stats-row" id="statsRow"></div>
+
+    <!-- Input area -->
+    <div class="input-area">
+      <div class="input-row">
+        <input type="text" id="todoInput" placeholder="🌷 添加一件新的事情…" maxlength="80">
+        <button class="add-btn" onclick="addTodo()">＋</button>
+      </div>
+      <div class="date-row">
+        <label>📅 截止日期</label>
+        <input type="date" id="todoDate">
+        <div class="quick-dates">
+          <button class="quick-btn" onclick="setQuickDate(0)">今天</button>
+          <button class="quick-btn" onclick="setQuickDate(1)">明天</button>
+          <button class="quick-btn" onclick="setQuickDate(3)">3天后</button>
+          <button class="quick-btn" onclick="setQuickDate(7)">下周</button>
+          <button class="quick-btn" onclick="setQuickDate(-1)">清除</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap;">
+      <div class="filters" style="margin-bottom:0; flex:1">
+        <button class="filter-btn active" onclick="setFilter('all', this)">🗂 全部</button>
+        <button class="filter-btn" onclick="setFilter('active', this)">🌙 待完成</button>
+        <button class="filter-btn" onclick="setFilter('done', this)">🌟 已完成</button>
+        <button class="filter-btn" onclick="setFilter('overdue', this)">🔴 逾期</button>
+        <button class="filter-btn" onclick="setFilter('today', this)">🟠 今天</button>
+      </div>
+      <div class="sort-wrap">
+        <span class="sort-label">排序</span>
+        <select class="sort-select" id="sortSelect" onchange="render()">
+          <option value="created">创建时间</option>
+          <option value="due">截止日期</option>
+          <option value="status">完成状态</option>
+        </select>
+      </div>
+    </div>
+
+    <ul class="todo-list" id="todoList"></ul>
+
+    <div class="bottom-actions">
+      <button class="clear-done" onclick="clearDone()" id="clearBtn" style="display:none">🧹 清除已完成</button>
+      <button class="export-btn" onclick="openExport()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        导出图片 📷
+      </button>
+      <button class="export-btn" style="background:linear-gradient(135deg,#9c7088,#c4a0b0)" onclick="backupData()">
+        💾 备份
+      </button>
+      <label class="export-btn" style="background:linear-gradient(135deg,#7088c4,#a0b8f7);cursor:pointer">
+        📂 恢复
+        <input type="file" accept=".json" style="display:none" onchange="restoreData(event)">
+      </label>
+    </div>
+
+    <!-- Mobile bottom nav -->
+    <nav class="mobile-nav" id="mobileNav">
+      <button class="nav-btn active" onclick="setMobileTab('home',this)">
+        <span class="nav-icon">🌸</span><span class="nav-label">待办</span>
+      </button>
+      <button class="nav-btn" onclick="setMobileTab('add',this)">
+        <span class="nav-icon add-nav-icon">＋</span><span class="nav-label">添加</span>
+      </button>
+      <button class="nav-btn" onclick="setMobileTab('tools',this)">
+        <span class="nav-icon">⚙️</span><span class="nav-label">工具</span>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<!-- Tools Sheet (mobile) -->
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeToolsSheet()"></div>
+<div class="tools-sheet" id="toolsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title">工具 ⚙️</div>
+  <div class="sheet-grid">
+    <button class="sheet-btn" onclick="openExport();closeToolsSheet()">
+      <span class="sheet-icon">📷</span>导出图片
+    </button>
+    <button class="sheet-btn" onclick="backupData();closeToolsSheet()">
+      <span class="sheet-icon">💾</span>备份数据
+    </button>
+    <label class="sheet-btn">
+      <span class="sheet-icon">📂</span>恢复数据
+      <input type="file" accept=".json" style="display:none" onchange="restoreData(event);closeToolsSheet()">
+    </label>
+    <button class="sheet-btn" onclick="clearDone();closeToolsSheet()" id="sheetClearBtn">
+      <span class="sheet-icon">🧹</span>清除已完成
+    </button>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeExportIfOutside(event)">
+  <div class="modal">
+    <h3>导出今日待办 🌸</h3>
+    <p>预览如下，点击下载保存到本地 ✨</p>
+    <canvas id="exportCanvas"></canvas>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="closeExport()">取消</button>
+      <button class="modal-btn primary" onclick="downloadImage()">⬇ 下载图片</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Utils ─────────────────────────────────────────────────────────────
+async function hashPassword(p) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function toDateStr(d) { // "YYYY-MM-DD"
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function todayStr() { return toDateStr(new Date()); }
+
+function getDueStatus(dueDate, done) {
+  if (!dueDate) return null;
+  if (done) return 'done-date';
+  const today = todayStr();
+  if (dueDate < today) return 'overdue';
+  if (dueDate === today) return 'today';
+  // within 3 days = soon
+  const diff = (new Date(dueDate) - new Date(today)) / 86400000;
+  if (diff <= 3) return 'soon';
+  return 'future';
+}
+
+function dueBadgeLabel(dueDate, done) {
+  if (!dueDate) return null;
+  const status = getDueStatus(dueDate, done);
+  const [y, m, d] = dueDate.split('-');
+  const formatted = `${m}月${d}日`;
+  if (status === 'done-date') return { label: `✓ ${formatted}`, status };
+  if (status === 'overdue')   return { label: `⚠ 已逾期 · ${formatted}`, status };
+  if (status === 'today')     return { label: `🔥 今天到期 · ${formatted}`, status };
+  if (status === 'soon')      return { label: `⏰ 即将到期 · ${formatted}`, status };
+  return { label: `📅 ${formatted}`, status };
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='register'));
+  });
+  document.getElementById('loginForm').style.display = tab==='login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab==='register' ? 'block' : 'none';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('regError').textContent = '';
+}
+
+// ── Storage (localStorage, works in any browser) ─────────────────────
+async function sGet(key) {
+  try {
+    const v = localStorage.getItem('todo_app::' + key);
+    return v ? JSON.parse(v) : null;
+  } catch { return null; }
+}
+async function sSet(key, val) {
+  try {
+    localStorage.setItem('todo_app::' + key, JSON.stringify(val));
+    return true;
+  } catch { return false; }
+}
+
+// ── State ─────────────────────────────────────────────────────────────
+let currentUser = null;
+let todos = [];
+let filter = 'all';
+let saveTimer = null;
+let editingDateId = null;
+
+// ── Auth ──────────────────────────────────────────────────────────────
+async function doRegister() {
+  const username = document.getElementById('regUser').value.trim().toLowerCase();
+  const pass = document.getElementById('regPass').value;
+  const pass2 = document.getElementById('regPass2').value;
+  const errEl = document.getElementById('regError');
+  const btn = document.getElementById('regBtn');
+  if (!username || !/^[a-z0-9_]{2,20}$/.test(username)) { errEl.textContent = '⚠️ 用户名只能含字母、数字、下划线（2-20位）'; return; }
+  if (pass.length < 6) { errEl.textContent = '⚠️ 密码至少需要 6 位'; return; }
+  if (pass !== pass2) { errEl.textContent = '⚠️ 两次密码不一致'; return; }
+  btn.disabled = true; btn.textContent = '注册中…';
+  const existing = await sGet(`user:${username}`);
+  if (existing) { errEl.textContent = '⚠️ 用户名已被占用'; btn.disabled=false; btn.textContent='🌷 注册账号'; return; }
+  const hashed = await hashPassword(pass);
+  await sSet(`user:${username}`, { username, password: hashed, createdAt: Date.now() });
+  await loginUser(username);
+  btn.disabled=false; btn.textContent='🌷 注册账号';
+}
+
+async function doLogin() {
+  const username = document.getElementById('loginUser').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('loginBtn');
+  if (!username || !pass) { errEl.textContent = '⚠️ 请填写用户名和密码'; return; }
+  btn.disabled=true; btn.textContent='登录中…';
+  const userData = await sGet(`user:${username}`);
+  if (!userData) { errEl.textContent='⚠️ 用户名不存在'; btn.disabled=false; btn.textContent='🌸 登录'; return; }
+  const hashed = await hashPassword(pass);
+  if (hashed !== userData.password) { errEl.textContent='⚠️ 密码错误'; btn.disabled=false; btn.textContent='🌸 登录'; return; }
+  await loginUser(username);
+  btn.disabled=false; btn.textContent='🌸 登录';
+}
+
+async function loginUser(username) {
+  currentUser = username;
+  sessionStorage.setItem('loggedIn', username);
+  const saved = await sGet(`todos:${username}`);
+  todos = saved || [];
+  const now = new Date();
+  const days = ['日','一','二','三','四','五','六'];
+  document.getElementById('dateLabel').textContent = `🗓  ${now.getFullYear()} 年 ${now.getMonth()+1} 月 ${now.getDate()} 日  星期${days[now.getDay()]}`;
+  document.getElementById('userName').textContent = username;
+  document.getElementById('userAvatar').textContent = username.charAt(0).toUpperCase();
+  showPage('appPage');
+  render();
+}
+
+function doLogout() {
+  currentUser = null; sessionStorage.removeItem('loggedIn');
+  todos = []; filter = 'all';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginError').textContent = '';
+  showPage('authPage');
+}
+
+(async () => {
+  const saved = sessionStorage.getItem('loggedIn');
+  if (saved) await loginUser(saved);
+})();
+
+// ── Save ──────────────────────────────────────────────────────────────
+function showSaving() {
+  const el = document.getElementById('saveIndicator');
+  el.className = 'save-indicator show saving';
+  document.getElementById('saveSpinner').style.display = 'block';
+  document.getElementById('saveText').textContent = '保存中…';
+}
+function showSaved() {
+  const el = document.getElementById('saveIndicator');
+  el.className = 'save-indicator show saved';
+  document.getElementById('saveSpinner').style.display = 'none';
+  document.getElementById('saveText').textContent = '已同步 ✓';
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+async function save() {
+  if (!currentUser) return;
+  clearTimeout(saveTimer);
+  showSaving();
+  saveTimer = setTimeout(async () => {
+    await sSet(`todos:${currentUser}`, todos);
+    showSaved();
+  }, 600);
+}
+
+// ── Date helpers ──────────────────────────────────────────────────────
+function setQuickDate(days) {
+  const input = document.getElementById('todoDate');
+  if (days === -1) { input.value = ''; return; }
+  const d = new Date(); d.setDate(d.getDate() + days);
+  input.value = toDateStr(d);
+}
+
+// ── Todo logic ────────────────────────────────────────────────────────
+function addTodo() {
+  const input = document.getElementById('todoInput');
+  const dateInput = document.getElementById('todoDate');
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  todos.unshift({ id: Date.now(), text, done: false, dueDate: dateInput.value || null, createdAt: Date.now() });
+  save(); render();
+  input.value = ''; dateInput.value = ''; input.focus();
+}
+
+function toggleTodo(id) {
+  const t = todos.find(t => t.id === id);
+  if (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; save(); render(); }
+}
+
+function deleteTodo(id) {
+  const li = document.querySelector(`[data-id="${id}"]`);
+  if (li) {
+    li.classList.add('removing');
+    li.addEventListener('animationend', () => { todos = todos.filter(t => t.id !== id); save(); render(); }, { once: true });
+  }
+}
+
+function clearDone() { todos = todos.filter(t => !t.done); save(); render(); }
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); render();
+}
+
+function toggleDateEdit(id) {
+  editingDateId = editingDateId === id ? null : id;
+  render();
+}
+
+function saveDateEdit(id) {
+  const input = document.getElementById(`date-edit-${id}`);
+  const t = todos.find(t => t.id === id);
+  if (t) { t.dueDate = input.value || null; save(); }
+  editingDateId = null; render();
+}
+
+function clearDate(id) {
+  const t = todos.find(t => t.id === id);
+  if (t) { t.dueDate = null; save(); }
+  editingDateId = null; render();
+}
+
+// ── Render ────────────────────────────────────────────────────────────
+function render() {
+  const list = document.getElementById('todoList');
+  const done = todos.filter(t => t.done).length;
+  const total = todos.length;
+  const today = todayStr();
+
+  document.getElementById('progressText').textContent = `${done} / ${total}`;
+  document.getElementById('progressFill').style.width = total ? (done/total*100)+'%' : '0%';
+  document.getElementById('clearBtn').style.display = done > 0 ? 'block' : 'none';
+
+  // Stats chips
+  const overdueCount = todos.filter(t => !t.done && t.dueDate && t.dueDate < today).length;
+  const todayCount   = todos.filter(t => !t.done && t.dueDate === today).length;
+  const hasDates     = todos.filter(t => !t.done && t.dueDate).length;
+  let statsHTML = '';
+  if (overdueCount) statsHTML += `<div class="stat-chip overdue">🔴 逾期 ${overdueCount} 项</div>`;
+  if (todayCount)   statsHTML += `<div class="stat-chip today">🟠 今天到期 ${todayCount} 项</div>`;
+  if (hasDates)     statsHTML += `<div class="stat-chip normal">📅 ${hasDates} 项有截止日期</div>`;
+  document.getElementById('statsRow').innerHTML = statsHTML;
+
+  // Filter
+  let visible = [...todos];
+  if (filter === 'active')  visible = visible.filter(t => !t.done);
+  if (filter === 'done')    visible = visible.filter(t => t.done);
+  if (filter === 'overdue') visible = visible.filter(t => !t.done && t.dueDate && t.dueDate < today);
+  if (filter === 'today')   visible = visible.filter(t => !t.done && t.dueDate === today);
+
+  // Sort
+  const sortBy = document.getElementById('sortSelect')?.value || 'created';
+  if (sortBy === 'due') {
+    visible.sort((a, b) => {
+      if (!a.dueDate && !b.dueDate) return 0;
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return a.dueDate.localeCompare(b.dueDate);
+    });
+  } else if (sortBy === 'status') {
+    visible.sort((a, b) => Number(a.done) - Number(b.done));
+  } else {
+    visible.sort((a, b) => b.id - a.id);
+  }
+
+  if (visible.length === 0) {
+    const msgs = {
+      all:     ['🌸', '还没有任何待办事项', '输入上方文字，开始记录吧！'],
+      active:  ['🎉', '所有事项已完成！', '太棒了，好好休息一下吧～'],
+      done:    ['🌷', '还没有完成的事项', '勾选任务即可在这里看到。'],
+      overdue: ['✅', '没有逾期的事项', '太自律了，继续保持！'],
+      today:   ['☀️', '今天没有到期事项', '轻松的一天～'],
+    };
+    const [icon, title, sub] = msgs[filter] || msgs.all;
+    list.innerHTML = `<div class="empty"><div class="empty-icon">${icon}</div><p>${title}<br>${sub}</p></div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map((t, i) => {
+    const status = getDueStatus(t.dueDate, t.done);
+    const badge = dueBadgeLabel(t.dueDate, t.done);
+    const itemClass = ['todo-item', t.done?'done':'', status==='overdue'?'overdue':'', status==='today'?'due-today':''].filter(Boolean).join(' ');
+    const isEditingDate = editingDateId === t.id;
+
+    return `
+    <li class="${itemClass}" data-id="${t.id}" style="animation-delay:${i*0.04}s">
+      <label class="check-wrap">
+        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo(${t.id})">
+        <div class="check-box"><span class="check-mark">✓</span></div>
+      </label>
+      <div class="todo-body">
+        <div class="todo-text">${escHtml(t.text)}</div>
+        ${badge ? `<div class="due-badge ${badge.status}">${badge.label}</div>` : ''}
+        ${isEditingDate ? `
+          <div class="inline-date">
+            <input type="date" id="date-edit-${t.id}" value="${t.dueDate||''}">
+            <div class="inline-date-btns">
+              <button class="inline-date-save" onclick="saveDateEdit(${t.id})">保存</button>
+              <button class="inline-date-clear" onclick="clearDate(${t.id})">清除日期</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+      <div class="todo-actions">
+        <button class="action-btn edit-btn" onclick="toggleDateEdit(${t.id})" title="修改日期">📅</button>
+        <button class="action-btn" onclick="deleteTodo(${t.id})" title="删除">×</button>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.getElementById('todoInput').addEventListener('keydown', e => { if (e.key==='Enter') addTodo(); });
+['loginUser','loginPass'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); }));
+['regUser','regPass','regPass2'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key==='Enter') doRegister(); }));
+
+// ── Export ────────────────────────────────────────────────────────────
+function openExport() {
+  try { drawExportCanvas(); } catch(e) { console.error('Canvas draw error:', e); }
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeExport() { document.getElementById('modalOverlay').classList.remove('show'); }
+function closeExportIfOutside(e) { if (e.target===document.getElementById('modalOverlay')) closeExport(); }
+
+function drawExportCanvas() {
+  const canvas = document.getElementById('exportCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const W = 640, PAD = 50, ROW_H = 56, SEC_H = 38, HEADER_H = 165, FOOTER_H = 56;
+  const today = todayStr();
+  const active = todos.filter(t => !t.done).sort((a,b) => { if(!a.dueDate && !b.dueDate) return 0; if(!a.dueDate) return 1; if(!b.dueDate) return -1; return a.dueDate.localeCompare(b.dueDate); });
+  const done   = todos.filter(t => t.done);
+
+  let rows = 0;
+  if (active.length) rows += 1 + active.length;
+  if (done.length)   rows += 1 + done.length;
+  if (!todos.length) rows = 2;
+  const H = HEADER_H + rows * ROW_H + FOOTER_H + PAD * 2 + 20;
+
+  canvas.width = W*dpr; canvas.height = H*dpr;
+  canvas.style.width = Math.min(W,356)+'px';
+  canvas.style.height = Math.round(H*Math.min(W,356)/W)+'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#fff5f8'; ctx.fillRect(0,0,W,H);
+  const bg = ctx.createLinearGradient(0,0,W,H*0.5);
+  bg.addColorStop(0,'rgba(232,99,140,0.08)'); bg.addColorStop(1,'rgba(232,99,140,0)');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+
+  const bar = ctx.createLinearGradient(0,0,0,H);
+  bar.addColorStop(0,'#e8638c'); bar.addColorStop(1,'#f7a8c0');
+  ctx.fillStyle = bar; rr(ctx,0,20,5,H-40,3); ctx.fill();
+
+  let y = PAD;
+  const now2 = new Date();
+  const days2 = ['日','一','二','三','四','五','六'];
+  const dateStr = `${now2.getFullYear()} 年 ${now2.getMonth()+1} 月 ${now2.getDate()} 日  星期${days2[now2.getDay()]}`;
+
+  ctx.fillStyle='#e8638c'; ctx.font='13px sans-serif';
+  ctx.fillText('🗓  '+dateStr, PAD, y+16); y+=34;
+  ctx.fillStyle='#3d2235'; ctx.font='bold 40px serif';
+  ctx.fillText(`我的待办 🌸  (${currentUser})`, PAD, y+40); y+=56;
+
+  const total=todos.length, doneCount=done.length, pct=total?doneCount/total:0;
+  ctx.fillStyle='#f5d8e6'; rr(ctx,PAD,y,W-PAD*2,7,4); ctx.fill();
+  if (pct>0) {
+    const pg=ctx.createLinearGradient(PAD,0,PAD+(W-PAD*2)*pct,0);
+    pg.addColorStop(0,'#e8638c'); pg.addColorStop(1,'#f7a8c0');
+    ctx.fillStyle=pg; rr(ctx,PAD,y,(W-PAD*2)*pct,7,4); ctx.fill();
+  }
+  y+=20; ctx.fillStyle='#d4aabe'; ctx.font='13px sans-serif';
+  ctx.fillText(`✨ 已完成 ${doneCount} / ${total} 项`, PAD, y+12); y+=30;
+  ctx.strokeStyle='#f5d8e6'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(PAD,y); ctx.lineTo(W-PAD,y); ctx.stroke(); y+=22;
+
+  function drawSection(label, items, isDone) {
+    if (!items.length) return;
+    ctx.fillStyle='#d4aabe'; ctx.font='12px sans-serif'; ctx.fillText(label,PAD,y+12);
+    const lw=ctx.measureText(label).width;
+    ctx.strokeStyle='#f5d8e6'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(PAD+lw+10,y+7); ctx.lineTo(W-PAD,y+7); ctx.stroke();
+    y+=SEC_H;
+
+    items.forEach(t => {
+      ctx.fillStyle='#fffbfd'; ctx.shadowColor='rgba(232,99,140,0.10)'; ctx.shadowBlur=10; ctx.shadowOffsetY=3;
+      rr(ctx,PAD,y,W-PAD*2,ROW_H-10,12); ctx.fill(); ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      const status=getDueStatus(t.dueDate,t.done);
+      const borderCol = !isDone && status==='overdue' ? 'rgba(224,85,85,0.5)' : !isDone && status==='today' ? 'rgba(232,150,62,0.5)' : '#f7a8c0';
+      ctx.strokeStyle=isDone?'#f5d8e6':borderCol; ctx.lineWidth=1.5;
+      rr(ctx,PAD,y,W-PAD*2,ROW_H-10,12); ctx.stroke();
+
+      const cx=PAD+24, cy=y+(ROW_H-10)/2;
+      ctx.beginPath(); ctx.arc(cx,cy,11,0,Math.PI*2);
+      if (isDone) {
+        const cg=ctx.createRadialGradient(cx,cy,0,cx,cy,11);
+        cg.addColorStop(0,'#f07daa'); cg.addColorStop(1,'#e8638c');
+        ctx.fillStyle=cg; ctx.fill();
+        ctx.strokeStyle='white'; ctx.lineWidth=2; ctx.lineCap='round'; ctx.lineJoin='round';
+        ctx.beginPath(); ctx.moveTo(cx-5,cy); ctx.lineTo(cx-2,cy+3.5); ctx.lineTo(cx+5,cy-3.5); ctx.stroke();
+      } else { ctx.strokeStyle='#f7a8c0'; ctx.lineWidth=2; ctx.stroke(); }
+
+      // Text
+      ctx.fillStyle=isDone?'#d4aabe':'#3d2235'; ctx.font='15px serif';
+      const textX=PAD+44, maxW=W-PAD*2-200;
+      let text=t.text;
+      while(ctx.measureText(text).width>maxW && text.length>3) text=text.slice(0,-1);
+      if(text!==t.text) text=text.slice(0,-1)+'…';
+      ctx.fillText(text,textX,cy+(t.dueDate?0:5));
+
+      if (isDone) { const tw=ctx.measureText(text).width; ctx.strokeStyle='#d4aabe'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(textX,cy-1); ctx.lineTo(textX+tw,cy-1); ctx.stroke(); }
+
+      // Due date badge on canvas
+      if (t.dueDate) {
+        const badge=dueBadgeLabel(t.dueDate,t.done);
+        if (badge) {
+          const badgeCol = badge.status==='overdue'?'rgba(224,85,85,0.15)' : badge.status==='today'?'rgba(232,150,62,0.15)' : 'rgba(232,99,140,0.1)';
+          const textCol  = badge.status==='overdue'?'#e05555' : badge.status==='today'?'#e8963e' : '#9c7088';
+          ctx.font='11px sans-serif';
+          const bw=ctx.measureText(badge.label).width+20;
+          rr(ctx,textX,cy+8,bw,20,10);
+          ctx.fillStyle=badgeCol; ctx.fill();
+          ctx.fillStyle=textCol; ctx.fillText(badge.label,textX+10,cy+22);
+        }
+      }
+
+      y+=ROW_H;
+    });
+    y+=8;
+  }
+
+  if (!todos.length) {
+    ctx.fillStyle='#d4aabe'; ctx.font='15px serif'; ctx.textAlign='center';
+    ctx.fillText('🌸 暂无待办事项',W/2,y+30); ctx.textAlign='left';
+  } else {
+    drawSection('🌙 待完成', active, false);
+    drawSection('🌟 已完成', done, true);
+  }
+
+  y=H-FOOTER_H+12;
+  ctx.strokeStyle='#f5d8e6'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(PAD,y); ctx.lineTo(W-PAD,y); ctx.stroke(); y+=20;
+  ctx.fillStyle='#d4aabe'; ctx.font='12px sans-serif';
+  ctx.fillText('🌸 我的待办  ·  记录今天，完成明天 ✨',PAD,y);
+  ctx.textAlign='right'; ctx.fillText(dateStr,W-PAD,y); ctx.textAlign='left';
+}
+
+function rr(ctx,x,y,w,h,r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+
+function downloadImage() {
+  const canvas = document.getElementById('exportCanvas');
+  const dataURL = canvas.toDataURL('image/png');
+  const n = new Date();
+  const filename = '待办_' + n.getFullYear() + String(n.getMonth()+1).padStart(2,'0') + String(n.getDate()).padStart(2,'0') + '.png';
+  // Method 1: standard anchor download
+  try {
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = dataURL;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch(e) { console.warn('link.click failed', e); }
+  // Method 2: open in new tab as fallback
+  setTimeout(() => {
+    try {
+      const w = window.open('', '_blank');
+      if (w) {
+        w.document.write('<html><head><title>' + filename + '</title></head><body style="margin:0;background:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px">');
+        w.document.write('<img src="' + dataURL + '" style="max-width:96vw;border-radius:12px;box-shadow:0 4px 32px rgba(0,0,0,0.5)">');
+        w.document.write('<p style="color:#fff;font-family:sans-serif;font-size:14px;margin:0">长按或右键图片 → 保存图片</p>');
+        w.document.write('</body></html>');
+        w.document.close();
+      }
+    } catch(e2) { console.warn('window.open failed', e2); }
+  }, 200);
+}
+
+// ── Data Backup / Restore ─────────────────────────────────────────────
+function backupData() {
+  if (!currentUser) return;
+  const data = {
+    version: 1,
+    username: currentUser,
+    todos: todos,
+    exportedAt: new Date().toISOString()
+  };
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const n = new Date();
+  const filename = '待办备份_' + currentUser + '_' + n.getFullYear() + String(n.getMonth()+1).padStart(2,'0') + String(n.getDate()).padStart(2,'0') + '.json';
+  try {
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch(e) {
+    const w = window.open('', '_blank');
+    if (w) {
+      w.document.write('<pre style="font-family:monospace;padding:20px">' + json.replace(/</g,'&lt;') + '</pre>');
+      w.document.write('<p style="padding:20px;font-family:sans-serif">请复制以上内容保存为 .json 文件</p>');
+      w.document.close();
+    }
+  }
+  URL.revokeObjectURL(url);
+}
+
+function restoreData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.todos || !Array.isArray(data.todos)) {
+        alert('⚠️ 文件格式不正确，请选择正确的备份文件');
+        return;
+      }
+      if (data.username && data.username !== currentUser) {
+        const ok = confirm('此备份来自用户 "' + data.username + '"，当前登录用户是 "' + currentUser + '"。\n是否仍要恢复？（会覆盖当前数据）');
+        if (!ok) return;
+      } else {
+        const ok = confirm('恢复备份将覆盖当前所有待办数据，确定吗？');
+        if (!ok) return;
+      }
+      todos = data.todos;
+      await sSet('todos:' + currentUser, todos);
+      render();
+      alert('✅ 数据恢复成功！共 ' + todos.length + ' 条待办');
+    } catch(err) {
+      alert('⚠️ 读取失败：' + err.message);
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+
+// ── PWA Service Worker ────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(r => console.log('SW registered:', r.scope))
+      .catch(e => console.log('SW failed:', e));
+  });
+}
+
+// ── Install banner ────────────────────────────────────────────────────
+let deferredPrompt = null;
+let installBanner = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  if (localStorage.getItem('pwa_install_dismissed')) return;
+  if (installBanner) return;
+  installBanner = document.createElement('div');
+  installBanner.className = 'install-banner';
+  installBanner.id = 'installBanner';
+  installBanner.innerHTML = `
+    <span style="font-size:32px">🌸</span>
+    <div class="install-banner-text">
+      <strong>添加到主屏幕</strong>
+      <span>像小程序一样使用，支持离线</span>
+    </div>
+    <button class="install-banner-btn" onclick="doInstall()">安装</button>
+    <button class="install-banner-close" onclick="dismissInstall()">✕</button>
+  `;
+  document.body.appendChild(installBanner);
+}
+
+async function doInstall() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  dismissInstall();
+}
+
+function dismissInstall() {
+  localStorage.setItem('pwa_install_dismissed', '1');
+  if (installBanner) { installBanner.remove(); installBanner = null; }
+}
+
+window.addEventListener('appinstalled', () => {
+  dismissInstall();
+  console.log('PWA installed!');
+});
+
+// ── Mobile tab navigation ─────────────────────────────────────────────
+function setMobileTab(tab, btn) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  if (tab === 'add') {
+    // scroll to input and focus
+    const input = document.getElementById('todoInput');
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => input.focus(), 300);
+    // reset nav after short delay
+    setTimeout(() => {
+      document.querySelectorAll('.nav-btn').forEach((b,i) => b.classList.toggle('active', i===0));
+    }, 800);
+  } else if (tab === 'tools') {
+    openToolsSheet();
+  }
+}
+
+function openToolsSheet() {
+  document.getElementById('toolsSheet').classList.add('open');
+  document.getElementById('sheetOverlay').classList.add('open');
+}
+
+function closeToolsSheet() {
+  document.getElementById('toolsSheet').classList.remove('open');
+  document.getElementById('sheetOverlay').classList.remove('open');
+  // reset nav to home
+  document.querySelectorAll('.nav-btn').forEach((b,i) => b.classList.toggle('active', i===0));
+}
+
+// iOS: show "Add to Home Screen" tip if not standalone and not dismissed
+function checkIOSInstall() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  const dismissed = localStorage.getItem('ios_install_dismissed');
+  if (isIOS && !isStandalone && !dismissed) {
+    setTimeout(() => {
+      if (installBanner) return;
+      installBanner = document.createElement('div');
+      installBanner.className = 'install-banner';
+      installBanner.innerHTML = `
+        <span style="font-size:28px">📲</span>
+        <div class="install-banner-text">
+          <strong>添加到主屏幕</strong>
+          <span>点击 Safari 底部分享按钮 → 添加到主屏幕</span>
+        </div>
+        <button class="install-banner-close" onclick="localStorage.setItem('ios_install_dismissed','1');this.closest('.install-banner').remove();installBanner=null">✕</button>
+      `;
+      document.body.appendChild(installBanner);
+    }, 2000);
+  }
+}
+
+window.addEventListener('load', checkIOSInstall);
+
+</script>
+</body>
+</html>
